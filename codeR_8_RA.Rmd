@@ -1,0 +1,346 @@
+---
+title: "TUBES"
+author: "KOMSTAT"
+date: "2026-11-18"
+output: pdf_document
+---
+
+NAMA FILE : codeR_1_RA.R
+
+JUDUL : Analisis Perbandingan Metode Random Sampling dan Bootstrap untuk mengestimasi Tingkat Kemiskinan di Provinsi Sumbagsel Menggunakan R
+
+DATASET : Persentase Penduduk Miskin (P0) Menurut Provinsi dan Daerah, 2025.csv
+
+```{r}
+# 1. PEMUATAN DATA & PRA-PEMROSESAN (DATA CLEANING)
+# Membaca data mulai baris ke-6 (melewati 5 baris header bertingkat BPS)
+raw_data <- read.csv("C:/Users/USER/Downloads/Persentase Penduduk Miskin (P0) Menurut Provinsi dan Daerah, 2025.csv")
+raw_data <- data.frame(raw_data)
+colnames(raw_data) <- c(
+  "Provinsi",
+  "Kota_Sem1", "Kota_Sem2", "Kota_Tahunan",
+  "Desa_Sem1", "Desa_Sem2", "Desa_Tahunan",
+  "Jumlah_Sem1", "Jumlah_Sem2", "Jumlah_Tahunan"
+)
+
+# Konversi kolom numerik
+kolom_numerik <- c("Kota_Sem1", "Kota_Sem2", "Desa_Sem1", "Desa_Sem2", "Jumlah_Sem1", "Jumlah_Sem2")
+for (kol in kolom_numerik) {
+  raw_data[[kol]] <- as.numeric(raw_data[[kol]])
+}
+
+# Filter 5 Provinsi di Wilayah Sumatera Bagian Selatan (Sumbagsel)
+provinsi_sumbagsel <- c(
+  "JAMBI", "SUMATERA SELATAN", "BENGKULU", "LAMPUNG", "KEP. BANGKA BELITUNG"
+)
+df_sumbagsel <- subset(raw_data, Provinsi %in% provinsi_sumbagsel)
+rownames(df_sumbagsel) <- NULL
+
+# Data Pembanding Nasional (Indonesia)
+df_nasional <- subset(raw_data, Provinsi == "INDONESIA")
+
+cat("1. DATA TINGKAT KEMISKINAN (P0) WILAYAH SUMBAGSEL TAHUN 2025 (%)\n")
+print(df_sumbagsel[, c("Provinsi", kolom_numerik)])
+cat("\nPembanding Nasional (Indonesia):\n")
+print(df_nasional[, c("Provinsi", kolom_numerik)])
+
+```
+
+```{r}
+# 2. STATISTIK DESKRIPTIF POPULASI SUMBAGSEL
+pop_p0 <- df_sumbagsel$Jumlah_Sem2
+N <- length(pop_p0)
+
+mu_pop    <- mean(pop_p0)
+sd_pop_s  <- sd(pop_p0)                        
+sd_pop_sg <- sqrt(sum((pop_p0 - mu_pop)^2)/N) 
+med_pop   <- median(pop_p0)
+q1_pop    <- quantile(pop_p0, 0.25)
+q3_pop    <- quantile(pop_p0, 0.75)
+
+cat("2. PARAMETER POPULASI SUMBAGSEL (P0 TOTAL SEMESTER 2 / SEPT 2025)\n")
+cat(sprintf("Ukuran Populasi (N)        : %d Provinsi\n", N))
+cat(sprintf("Rata-rata Populasi (mu)    : %.4f%%\n", mu_pop))
+cat(sprintf("Median Populasi            : %.4f%%\n", med_pop))
+cat(sprintf("Simpangan Baku (s)         : %.4f%%\n", sd_pop_s))
+cat(sprintf("Simpangan Baku Pop (sigma) : %.4f%%\n", sd_pop_sg))
+cat(sprintf("Minimum / Maksimum         : %.2f%% / %.2f%%\n", min(pop_p0), max(pop_p0)))
+cat(sprintf("Kuartil 1 (Q1) / Q3        : %.2f%% / %.2f%%\n", q1_pop, q3_pop))
+```
+
+```{r}
+# 3. METODE 1: SIMPLE RANDOM SAMPLING (SRS)
+
+# 3a. Analisis Seluruh Ruang Sampel SRS Tanpa Pengembalian (n = 3 dari N = 5)
+n <- 3
+kombinasi_idx <- combn(N, n)
+jumlah_kombinasi <- ncol(kombinasi_idx)
+
+tabel_srs_eksak <- data.frame(
+  Kombinasi = 1:jumlah_kombinasi,
+  Provinsi_Terpilih = character(jumlah_kombinasi),
+  Mean_Sampel = numeric(jumlah_kombinasi),
+  SD_Sampel = numeric(jumlah_kombinasi),
+  SE_FPC = numeric(jumlah_kombinasi),
+  SE_Tanpa_FPC = numeric(jumlah_kombinasi),
+  stringsAsFactors = FALSE
+)
+
+for (i in 1:jumlah_kombinasi) {
+  idx <- kombinasi_idx[, i]
+  samp_val <- pop_p0[idx]
+  tabel_srs_eksak$Provinsi_Terpilih[i] <- paste(df_sumbagsel$Provinsi[idx], collapse = ", ")
+  tabel_srs_eksak$Mean_Sampel[i] <- mean(samp_val)
+  tabel_srs_eksak$SD_Sampel[i] <- sd(samp_val)
+  # Standard Error dengan Finite Population Correction (FPC)
+  tabel_srs_eksak$SE_FPC[i] <- sqrt((1 - n/N) * (var(samp_val) / n))
+  # Standard Error tanpa FPC
+  tabel_srs_eksak$SE_Tanpa_FPC[i] <- sd(samp_val) / sqrt(n)
+}
+
+cat("3A. DISTRIBUSI SAMPLING EKSAK SRS (SEMUA C(5,3) = 10 KOMBINASI)\n")
+print(tabel_srs_eksak, digits = 4)
+cat(sprintf("Ekspektasi Rata-rata Sampel E(x_bar) : %.4f%% (Tak Bias terhadap mu = %.4f%%)\n", mean(tabel_srs_eksak$Mean_Sampel), mu_pop))
+cat(sprintf("SE Teoritis Populasi (dengan FPC)    : %.4f%%\n", sqrt((1 - n/N) * (sd_pop_s^2 / n))))
+cat(sprintf("SE Teoritis Populasi (tanpa FPC)     : %.4f%%\n", sd_pop_s / sqrt(n)))
+
+# 3b. Penarikan Satu Sampel Acak Sederhana (SRS) Menggunakan R
+set.seed(123)
+idx_terpilih <- sample(1:N, size = n, replace = FALSE)
+sampel_srs   <- pop_p0[idx_terpilih]
+prov_srs     <- df_sumbagsel$Provinsi[idx_terpilih]
+
+mean_srs     <- mean(sampel_srs)
+sd_srs       <- sd(sampel_srs)
+se_srs_fpc   <- sqrt((1 - n/N) * (sd_srs^2 / n))
+se_srs_nofpc <- sd_srs / sqrt(n)
+bias_srs     <- mean_srs - mu_pop
+rse_srs      <- (se_srs_fpc / mean_srs) * 100
+
+# Selang Kepercayaan 95% berbasis distribusi-t (df = n - 1 = 2)
+t_kritis     <- qt(0.975, df = n - 1)
+ci_srs_fpc   <- c(mean_srs - t_kritis * se_srs_fpc, mean_srs + t_kritis * se_srs_fpc)
+ci_srs_nofpc <- c(mean_srs - t_kritis * se_srs_nofpc, mean_srs + t_kritis * se_srs_nofpc)
+
+cat("3B. HASIL ESTIMASI RANDOM SAMPLING TUNGGAL (set.seed(123), n = 3)\n")
+cat("Provinsi Terpilih     :", paste(prov_srs, collapse = ", "), "\n")
+cat("Nilai P0 Terpilih (%) :", paste(sampel_srs, collapse = ", "), "\n")
+cat(sprintf("Estimasi Rata-rata    : %.4f%%\n", mean_srs))
+cat(sprintf("Bias terhadap mu      : %+.4f%%\n", bias_srs))
+cat(sprintf("SD Sampel (s)         : %.4f%%\n", sd_srs))
+cat(sprintf("SE (dengan FPC)       : %.4f%% | CI 95%%: [%.4f%%, %.4f%%]\n",
+            se_srs_fpc, ci_srs_fpc[1], ci_srs_fpc[2]))
+cat(sprintf("SE (tanpa FPC)        : %.4f%% | CI 95%%: [%.4f%%, %.4f%%]\n",
+            se_srs_nofpc, ci_srs_nofpc[1], ci_srs_nofpc[2]))
+cat(sprintf("Relative SE (RSE)     : %.2f%%\n", rse_srs))
+```
+```{r}
+# 4. METODE 2: NON-PARAMETRIC BOOTSTRAP RESAMPLING
+jalankan_bootstrap <- function(data_sampel, B = 1000, seed = 123) {
+  set.seed(seed)
+  n_samp <- length(data_sampel)
+  boot_means <- replicate(B, mean(sample(data_sampel, size = n_samp, replace = TRUE)))
+  
+  est_boot <- mean(boot_means)
+  bias_boot <- est_boot - mean(data_sampel)
+  se_boot <- sd(boot_means)
+  ci_perc <- quantile(boot_means, probs = c(0.025, 0.975))
+  rse_boot <- (se_boot / est_boot) * 100
+  
+  list(
+    B = B,
+    distribusi = boot_means,
+    mean = est_boot,
+    bias = bias_boot,
+    se = se_boot,
+    ci_lower = as.numeric(ci_perc[1]),
+    ci_upper = as.numeric(ci_perc[2]),
+    rse = rse_boot
+  )
+}
+
+boot_1000  <- jalankan_bootstrap(sampel_srs, B = 1000, seed = 123)
+boot_10000 <- jalankan_bootstrap(sampel_srs, B = 10000, seed = 123)
+
+cat("4. HASIL ESTIMASI NON-PARAMETRIC BOOTSTRAP (DARI SAMPEL SRS n = 3)\n")
+for (res in list(boot_1000, boot_10000)) {
+  cat(sprintf("--- Replikasi B = %d ---\n", res$B))
+  cat(sprintf("Estimasi Rata-rata Bootstrap : %.4f%%\n", res$mean))
+  cat(sprintf("Bias Bootstrap (vs x_bar)    : %+.4f%%\n", res$bias))
+  cat(sprintf("Standard Error Bootstrap     : %.4f%%\n", res$se))
+  cat(sprintf("Relative SE (RSE)            : %.2f%%\n", res$rse))
+  cat(sprintf("CI 95%% Percentile            : [%.4f%%, %.4f%%]\n\n", res$ci_lower, res$ci_upper))
+}
+
+```
+
+```{r}
+# 5. PENGEMBANGAN RINGAN: PANEL DISAGREGAT WILAYAH & PERIODE (N = 20, n = 8)
+# Menggabungkan P0 Perkotaan & Perdesaan pada Semester 1 & Semester 2 (5 x 2 x 2 = 20 amatan)
+panel_p0 <- c(
+  df_sumbagsel$Kota_Sem1, df_sumbagsel$Kota_Sem2,
+  df_sumbagsel$Desa_Sem1, df_sumbagsel$Desa_Sem2
+)
+mu_panel <- mean(panel_p0)
+sd_panel <- sd(panel_p0)
+
+set.seed(123)
+n_panel <- 8
+samp_panel <- sample(panel_p0, size = n_panel, replace = FALSE)
+mean_panel_srs <- mean(samp_panel)
+se_panel_srs   <- sqrt((1 - n_panel/length(panel_p0)) * (var(samp_panel)/n_panel))
+ci_panel_srs   <- mean_panel_srs + c(-1, 1) * qt(0.975, df = n_panel - 1) * se_panel_srs
+
+boot_panel <- jalankan_bootstrap(samp_panel, B = 2000, seed = 123)
+
+cat("5. PENGEMBANGAN: PANEL DISAGREGAT KOTA-DESA 2025 (N = 20, n = 8)\n")
+cat(sprintf("Mean Populasi Panel (N=20)   : %.4f%% (SD = %.4f%%)\n", mu_panel, sd_panel))
+cat(sprintf("SRS (n=8) -> Mean = %.4f%%, SE(FPC) = %.4f%%, CI 95%% = [%.4f%%, %.4f%%]\n",
+            mean_panel_srs, se_panel_srs, ci_panel_srs[1], ci_panel_srs[2]))
+cat(sprintf("Bootstrap (B=2000) -> Mean = %.4f%%, Bias = %+.4f%%, SE = %.4f%%, CI 95%% = [%.4f%%, %.4f%%]\n",
+            boot_panel$mean, boot_panel$bias, boot_panel$se, boot_panel$ci_lower, boot_panel$ci_upper))
+
+```
+
+```{r}
+# 6. VISUALISASI GRAFIK (LANGSUNG TAMPIL DI PANEL PLOTS RSTUDIO)
+par(mfrow = c(2, 2), mar = c(4.5, 4.5, 3.5, 1.5))
+
+# Plot 1: Barplot Tingkat Kemiskinan P0 per Provinsi Sumbagsel (Sem 1 vs Sem 2 2025)
+mat_prov <- rbind(df_sumbagsel$Jumlah_Sem1, df_sumbagsel$Jumlah_Sem2)
+barplot(
+  mat_prov, beside = TRUE,
+  names.arg = c("Jambi", "Sumsel", "Bengkulu", "Lampung", "Babel"),
+  col = c("#4A777A", "#2C3E50"),
+  ylim = c(0, 14.5),
+  ylab = "Persentase Penduduk Miskin (%)",
+  main = "P0 Sumbagsel 2025 (Sem 1 vs Sem 2)"
+)
+abline(h = mu_pop, col = "#C0392B", lty = 2, lwd = 2)
+legend("topright", legend = c("Sem 1 (Maret)", "Sem 2 (Sept)", "Rata-rata Sem 2 (8.61%)"),
+       fill = c("#4A777A", "#2C3E50", NA), border = c("black", "black", NA),
+       lty = c(NA, NA, 2), col = c(NA, NA, "#C0392B"), lwd = c(NA, NA, 2), bty = "n", cex = 0.8)
+
+# Plot 2: Distribusi Sampling Eksak SRS (10 Kombinasi)
+hist(
+  tabel_srs_eksak$Mean_Sampel, breaks = 5,
+  col = "#85929E", border = "white",
+  ylim = c(0, 3.8),
+  xlab = "Rata-rata Sampel (%)",
+  main = "Distribusi Sampling Eksak SRS (n=3 dari N=5)"
+)
+abline(v = mu_pop, col = "#C0392B", lwd = 2, lty = 2)
+abline(v = mean_srs, col = "#1F618D", lwd = 2)
+legend("topright", legend = c("Mean Populasi (8.61%)", "Sampel SRS Terpilih"),
+       col = c("#C0392B", "#1F618D"), lty = c(2, 1), lwd = 2, bty = "n", cex = 0.8)
+
+# Plot 3: Distribusi Bootstrap B = 10.000 (Sampel Utama n = 3)
+hist(
+  boot_10000$distribusi, breaks = 25,
+  col = "#5D6D7E", border = "white",
+  ylim = c(0, 2800),
+  xlab = "Rata-rata Resampel Bootstrap (%)",
+  main = "Distribusi Bootstrap (B = 10.000, n = 3)"
+)
+abline(v = boot_10000$mean, col = "#1F618D", lwd = 2)
+abline(v = c(boot_10000$ci_lower, boot_10000$ci_upper), col = "#D35400", lty = 2, lwd = 2)
+legend("topright", legend = c("Mean Bootstrap", "CI 95% Percentile"),
+       col = c("#1F618D", "#D35400"), lty = c(1, 2), lwd = 2, bty = "n", cex = 0.8)
+
+# Plot 4: Distribusi Bootstrap Panel Disagregat (B = 2.000, n = 8 dari N = 20)
+hist(
+  boot_panel$distribusi, breaks = 30,
+  col = "#2E4053", border = "white",
+  ylim = c(0, 300),
+  xlab = "Rata-rata Resampel Bootstrap Panel (%)",
+  main = "Bootstrap Panel Kota-Desa (B = 2.000, n = 8)"
+)
+abline(v = mu_panel, col = "#C0392B", lwd = 2, lty = 2)
+abline(v = boot_panel$mean, col = "#27AE60", lwd = 2)
+legend("topleft", legend = c("Mean Panel (8.80%)", "Mean Bootstrap"),
+       col = c("#C0392B", "#27AE60"), lty = c(2, 1), lwd = 2, bty = "n", cex = 0.8)
+
+# Reset layout kembali ke 1x1
+par(mfrow = c(1, 1))
+
+```
+```{r}
+# 7. VISUALISASI PERBANDINGAN SELANG KEPERCAYAAN (CI 95%) & LEBAR CI ANTAR-METODE
+par(mfrow = c(1, 2), mar = c(4.5, 9.5, 3, 2))
+
+# Menyiapkan data ringkasan dari hasil perhitungan chunk sebelumnya
+metode <- c(
+  "SRS Tunggal\n(n=3, Tanpa FPC)",
+  "SRS Tunggal\n(n=3, FPC)",
+  "Bootstrap\n(n=3, B=1.000)",
+  "Bootstrap\n(n=3, B=10.000)",
+  "Panel SRS\n(n=8, FPC)",
+  "Panel Bootstrap\n(n=8, B=2.000)"
+)
+
+est_mean <- c(mean_srs, mean_srs, boot_1000$mean, boot_10000$mean, mean_panel_srs, boot_panel$mean)
+ci_low   <- c(ci_srs_nofpc[1], ci_srs_fpc[1], boot_1000$ci_lower, boot_10000$ci_lower, ci_panel_srs[1], boot_panel$ci_lower)
+ci_high  <- c(ci_srs_nofpc[2], ci_srs_fpc[2], boot_1000$ci_upper, boot_10000$ci_upper, ci_panel_srs[2], boot_panel$ci_upper)
+lebar_ci <- ci_high - ci_low
+
+warna <- c("#DC2626", "#D97706", "#3B82F6", "#1E293B", "#0284C7", "#0D9488")
+y_pos <- 6:1 # Urutan dari atas ke bawah
+
+# --- PANEL (a): Perbandingan Rentang Selang Kepercayaan 95% ---
+plot(
+  est_mean, y_pos,
+  xlim = c(0, 19), ylim = c(0.5, 6.5),
+  pch = 16, cex = 1.4, col = warna,
+  yaxt = "n", ylab = "",
+  xlab = "Persentase Penduduk Miskin (%)",
+  main = "(a) Perbandingan Rentang Selang Kepercayaan 95%",
+  cex.main = 0.95
+)
+
+# Garis grid vertikal & garis vertikal parameter populasi (mu)
+abline(v = seq(0, 17.5, by = 2.5), col = "gray90", lty = 2)
+abline(v = mu_pop, col = "#475569", lty = 2, lwd = 1.5)
+
+# Menggambar garis rentang CI dan titik estimasi
+segments(ci_low, y_pos, ci_high, y_pos, col = warna, lwd = 3.5)
+points(est_mean, y_pos, pch = 16, cex = 1.4, col = warna)
+
+# Label sumbu Y dan anotasi rentang CI di ujung kanan garis
+axis(2, at = y_pos, labels = metode, las = 1, cex.axis = 0.75)
+text(ci_high + 0.3, y_pos, labels = sprintf("[%.2f%%; %.2f%%]", ci_low, ci_high), pos = 4, cex = 0.7, col = "#334155")
+
+legend(
+  "bottomright",
+  legend = sprintf("µ Populasi (%.2f%%)", mu_pop),
+  col = "#475569", lty = 2, lwd = 1.5, cex = 0.75, bg = "white"
+)
+
+# --- PANEL (b): Evaluasi Ketidakpastian (Lebar CI 95%) ---
+bp <- barplot(
+  rev(lebar_ci),
+  names.arg = rev(metode),
+  horiz = TRUE, las = 1,
+  col = rev(warna), border = NA,
+  xlim = c(0, 14.5),
+  xlab = "Lebar Selang Kepercayaan 95% (Poin Persentase)",
+  main = "(b) Evaluasi Ketidakpastian (Lebar CI 95%)",
+  cex.names = 0.75, cex.main = 0.95
+)
+
+abline(v = seq(0, 14, by = 2), col = "gray90", lty = 2)
+# Gambar ulang bar di atas garis grid
+barplot(
+  rev(lebar_ci),
+  horiz = TRUE, col = rev(warna), border = NA,
+  add = TRUE, axes = FALSE
+)
+
+# Anotasi nilai lebar CI di ujung batang
+text(rev(lebar_ci) + 0.2, bp, labels = sprintf("%.2f%%", rev(lebar_ci)), pos = 4, cex = 0.75, col = "#1E293B")
+
+# Reset pengaturan layout grafik
+par(mfrow = c(1, 1))
+```
+
+
+
