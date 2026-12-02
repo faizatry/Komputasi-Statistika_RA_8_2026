@@ -124,6 +124,52 @@ proyek:
 -   `laporan/` : Berisi dokumen laporan tugas besar.
 -   `README.md` : Dokumentasi proyek dan petunjuk penggunaan.
 
+## Cara Menjalankan Script
+
+Berikut langkah untuk menjalankan analisis menggunakan RStudio.
+
+### 1. Unduh repositori
+
+Clone repositori dari GitHub, kemudian masuk ke folder proyek:
+
+```bash
+git clone <URL_REPOSITORI>
+cd <NAMA_FOLDER_REPOSITORI>
+```
+
+Ganti `<URL_REPOSITORI>` dengan alamat repositori Kelompok 8 dan `<NAMA_FOLDER_REPOSITORI>` dengan nama folder hasil clone.
+
+### 2. Buka proyek di RStudio
+
+Buka folder repositori melalui RStudio. Jika tersedia file proyek `.Rproj`, buka file tersebut agar working directory otomatis mengarah ke folder proyek.
+
+### 3. Siapkan dataset
+
+Pastikan file dataset BPS **Persentase Penduduk Miskin (P0) Menurut Provinsi dan Daerah Tahun 2025** sudah berada di folder yang sesuai dengan path pada script. Script menggunakan pembacaan CSV dengan melewati lima baris awal judul tabel BPS (`skip = 5`) dan kemudian melakukan penamaan serta konversi kolom indikator ke numerik.
+
+Jika lokasi dataset berbeda, sesuaikan path pada bagian pembacaan data di script `codeR_1_RA.R`.
+
+### 4. Jalankan script utama
+
+Buka file `codeR_1_RA.R` di RStudio, lalu jalankan seluruh script dengan tombol **Source** atau gunakan `Ctrl + Shift + Enter`.
+
+Script menjalankan tahapan pengolahan data, pemilihan lima provinsi Sumbagsel, pembangkitan sampel acak SRS, enumerasi kombinasi sampel, dan resampling Bootstrap. Pengaturan `set.seed(123)` digunakan agar hasil pembangkitan bilangan acak dapat direplikasi.
+
+### 5. Periksa hasil analisis
+
+Perhatikan output yang dihasilkan pada Console dan/atau file hasil yang ditentukan dalam script, meliputi:
+
+- Sampel provinsi yang terpilih melalui SRS.
+- Estimasi rata-rata dan simpangan baku sampel.
+- Standard Error dengan FPC dan tanpa FPC.
+- Hasil enumerasi seluruh 10 kombinasi SRS.
+- Estimasi, bias, dan standard error Bootstrap.
+- Selang kepercayaan 95% serta perbandingan ketidakpastian kedua metode.
+
+### 6. Jalankan skenario panel kota–desa
+
+Skenario pengembangan menggunakan 20 titik amatan yang menggabungkan data perkotaan dan perdesaan pada Semester 1 dan Semester 2 tahun 2025. Jalankan bagian panel dalam script untuk memperoleh estimasi SRS dan Bootstrap pada ukuran sampel `n = 8`.
+
 ## Anggota Kelompok 8 (Kelas RA)
 1. Sherena Florencia (124450028)
 2. Difanya Husakina (124450043)
