@@ -124,30 +124,8 @@ proyek:
 -   `laporan/` : Berisi dokumen laporan tugas besar.
 -   `README.md` : Dokumentasi proyek dan petunjuk penggunaan.
 
-## Cara Menjalankan Script
-
-1.  Clone repositori:
-
-    ``` bash
-    git clone <URL_REPOSITORI>
-    ```
-
-2.  Buka proyek menggunakan RStudio.
-
-3.  Pastikan dataset BPS tersedia pada folder yang sesuai dengan lokasi
-    yang digunakan dalam script.
-
-4.  Buka dan jalankan script R utama, yaitu `codeR_1_RA.R`.
-
-5.  Pastikan bagian pembacaan data menggunakan nama file dan lokasi
-    dataset yang benar.
-
-6.  Jalankan script untuk melakukan pra-pemrosesan data, pembangkitan
-    sampel acak, enumerasi kombinasi SRS, dan resampling Bootstrap.
-
-7.  Periksa hasil estimasi, standard error, bias, RSE, serta selang
-    kepercayaan yang dihasilkan.
-
-Catatan: Nama folder dan berkas pada bagian struktur repositori
-mengikuti gambaran umum dari laporan. Sesuaikan dengan struktur aktual
-repositori Kelompok 8.
+## Anggota Kelompok 8 (Kelas RA)
+1. Sherena Florencia (124450028)
+2. Difanya Husakina (124450043)
+3. Indah Julia Mawar Pratiwi (124450055)
+4. Faiza Try Anjani (124450075)
