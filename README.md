@@ -147,7 +147,7 @@ Jika lokasi dataset berbeda, sesuaikan path pada bagian pembacaan data di script
 Buka file `codeR_8_RA.R` di RStudio, lalu jalankan seluruh script dengan tombol **Source** atau gunakan `Ctrl + Shift + Enter`.
 Script menjalankan tahapan pengolahan data, pemilihan lima provinsi Sumbagsel, pembangkitan sampel acak SRS, enumerasi kombinasi sampel, dan resampling Bootstrap. Pengaturan `set.seed(123)` digunakan agar hasil pembangkitan bilangan acak dapat direplikasi.
 
-6. Periksa hasil analisis
+5. Periksa hasil analisis
 Perhatikan output yang dihasilkan pada Console dan/atau file hasil yang ditentukan dalam script, meliputi:
 - Sampel provinsi yang terpilih melalui SRS.
 - Estimasi rata-rata dan simpangan baku sampel.
@@ -156,7 +156,7 @@ Perhatikan output yang dihasilkan pada Console dan/atau file hasil yang ditentuk
 - Estimasi, bias, dan standard error Bootstrap.
 - Selang kepercayaan 95% serta perbandingan ketidakpastian kedua metode.
 
-7. Jalankan skenario panel kota–desa
+6. Jalankan skenario panel kota–desa
 Skenario pengembangan menggunakan 20 titik amatan yang menggabungkan data perkotaan dan perdesaan pada Semester 1 dan Semester 2 tahun 2025. Jalankan bagian panel dalam script untuk memperoleh estimasi SRS dan Bootstrap pada ukuran sampel `n = 8`.
 
 ## Anggota Kelompok 8 (Kelas RA)
